@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UKG Monthly Man Hours Dashboard V 3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #3498db;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+            font-size: 14px;
+        }
+
+        .file-label:hover {
+            background: #2980b9;
+        }
+
+        .file-name {
+            margin-left: 10px;
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #229954;
+        }
+
+        button:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #7f8c8d;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #c0392b;
+        }
+
+        .employee-selection {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border: 1px solid #dee2e6;
+        }
+
+        .employee-selection h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+
+        .employee-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .employee-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            background: white;
+        }
+
+        .employee-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .employee-item:last-child {
+            border-bottom: none;
+        }
+
+        .employee-item:hover {
+            background: #f8f9fa;
+        }
+
+        .employee-item input[type="checkbox"] {
+            margin-right: 10px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .employee-item label {
+            cursor: pointer;
+            flex: 1;
+            font-size: 14px;
+        }
+
+        .summary-section {
+            margin-bottom: 30px;
+        }
+
+        .summary-section h2 {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        thead {
+            background: #34495e;
+            color: white;
+        }
+
+        th {
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #ecf0f1;
+            font-size: 14px;
+        }
+
+        tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .hours-cell {
+            text-align: right;
+            font-weight: 600;
+            color: #27ae60;
+        }
+
+        .status-message {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status-message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .export-folder-info {
+            margin-top: 10px;
+            padding: 10px;
+            background: #e8f4f8;
+            border-radius: 5px;
+            font-size: 13px;
+            color: #0c5460;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #7f8c8d;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .stat-card h3 {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .cost-center-group {
+            margin-bottom: 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            background: white;
+            overflow: hidden;
+        }
+
+        .cost-center-header {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #dee2e6;
+            user-select: none;
+        }
+
+        .cost-center-header:hover {
+            background: #e9ecef;
+        }
+
+        .cost-center-header.active {
+            background: #e7f3ff;
+        }
+
+        .cost-center-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: #2c3e50;
+            flex: 1;
+        }
+
+        .cost-center-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .cost-center-count {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-right: 10px;
+        }
+
+        .cost-center-toggle {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-left: 10px;
+        }
+
+        .cost-center-employees {
+            display: none;
+            padding: 10px;
+        }
+
+        .cost-center-employees.expanded {
+            display: block;
+        }
+
+        .cost-center-employees .employee-item {
+            padding-left: 25px;
+        }
+
+        .btn-small {
+            padding: 5px 12px;
+            font-size: 12px;
+        }
+
+        .cost-center-spacer {
+            height: 30px;
+            background: #ffffff;
+        }
+
+        .cost-center-row {
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .cost-center-details {
+            background: #fafafa;
+            border-bottom: 3px solid #e0e0e0;
+        }
+
+        .cost-center-details table {
+            margin: 0;
+        }
+
+        .cost-center-details td {
+            border: none;
+        }
+
+        .cost-center-details tr:hover {
+            background: #f8f9fa;
+        }
+
+        .cost-center-details thead {
+            background: #495057 !important;
+        }
+
+        .cost-center-details thead th {
+            background: #495057 !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+            padding: 10px !important;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .logo-container img {
+            max-height: 60px;
+            width: auto;
+        }
+
+        .logo-text {
+            flex: 1;
+        }
+
+        .version-badge {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 2px 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+            background: #2c3e50;
+            border-radius: 4px;
+            vertical-align: middle;
+        }
+
+        .gender-female {
+            background-color: #ffe6f0 !important; /* Light pink */
+        }
+
+        .gender-male {
+            background-color: #e6f3ff !important; /* Light blue */
+        }
+
+        .gender-unknown {
+            background-color: #f5f5f5 !important; /* Light gray */
+        }
+
+        .gender-female:hover {
+            background-color: #ffd6e8 !important;
+        }
+
+        .gender-male:hover {
+            background-color: #d6ebff !important;
+        }
+
+        .gender-unknown:hover {
+            background-color: #e8e8e8 !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo-container">
+            <img id="companyLogo" src="" alt="HV Health and Safety Logo" style="display: none;" onerror="this.style.display='none';">
+            <div class="logo-text">
+                <h1 style="margin: 0;">UKG Monthly Man Hours Dashboard <span class="version-badge">V 3</span></h1>
+                <p class="subtitle" style="margin: 5px 0 0 0;">Totals by site (punch location) from Detailed Hours or legacy All Timesheets export. PDF reports per site.</p>
+            </div>
+        </div>
+
+        <div class="status-message" id="statusMessage"></div>
+
+        <div class="controls">
+            <div class="file-input-wrapper">
+                <input type="file" id="csvFileInput" accept=".csv">
+                <label for="csvFileInput" class="file-label">📁 Select CSV File</label>
+            </div>
+            <span class="file-name" id="fileName">No file selected</span>
+            <button id="loadDefaultBtn" class="btn-secondary">Load Default CSV</button>
+            <div class="file-input-wrapper">
+                <input type="file" id="demographicsFileInput" accept=".csv">
+                <label for="demographicsFileInput" class="file-label">👥 Load Demographics CSV</label>
+            </div>
+            <span class="file-name" id="demographicsFileName" style="margin-left: 10px;">No demographics file loaded</span>
+            <button id="exportAllBtn" disabled>📄 Generate All PDFs</button>
+            <button id="selectFolderBtn" class="btn-secondary">📂 Select Export Folder</button>
+        </div>
+
+        <div id="exportFolderInfo" class="export-folder-info" style="display: none;">
+            <strong>Export Folder:</strong> <span id="folderPath">Not selected</span>
+        </div>
+
+        <div id="statsSection" style="display: none;">
+            <div class="stats">
+                <div class="stat-card">
+                    <h3>Total Employees</h3>
+                    <div class="value" id="totalEmployees">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Selected Employees</h3>
+                    <div class="value" id="selectedEmployees">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Cost Centers</h3>
+                    <div class="value" id="totalCostCenters">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Hours</h3>
+                    <div class="value" id="totalHours">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="employeeSection" class="employee-selection" style="display: none;">
+            <h2>Employee Selection</h2>
+            <div class="employee-controls">
+                <button id="selectAllBtn" class="btn-secondary">Select All</button>
+                <button id="deselectAllBtn" class="btn-secondary">Deselect All</button>
+                <select id="costCenterFilter" style="margin-left: 15px; padding: 8px 12px; border: 1px solid #dee2e6; border-radius: 5px; font-size: 14px;">
+                    <option value="">All Cost Centers</option>
+                </select>
+                <span style="margin-left: auto; color: #7f8c8d; font-size: 14px;">
+                    <span id="selectedCount">0</span> of <span id="totalCount">0</span> employees selected
+                </span>
+            </div>
+            <div class="employee-list" id="employeeList"></div>
+        </div>
+
+        <div id="summarySection" class="summary-section" style="display: none;">
+            <h2>Hours Summary by Cost Center</h2>
+            <table id="summaryTable">
+                <thead>
+                    <tr>
+                        <th>Site (punch location)</th>
+                        <th>Total Hours</th>
+                        <th>Employee Count</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="summaryTableBody">
+                </tbody>
+            </table>
+        </div>
+
+        <div id="noDataMessage" class="no-data">
+            <p>Please select a CSV file to begin</p>
+        </div>
+    </div>
+
+    <script>
+        let csvData = [];
+        let demographicsData = new Map(); // Map of Employee Id -> demographics info
+        let selectedEmployees = new Set();
+        let exportFolderHandle = null;
+        let columnMap = {}; // Map to store actual column names
+        let companyLogoDataUrl = null; // Store logo as data URL for PDF use
+
+        // Load company logo
+        function loadCompanyLogo() {
+            const logoImg = document.getElementById('companyLogo');
+            
+            // Try to load logo - user can upload via file input
+            // If you have a direct URL to the logo, you can set it here:
+            // logoImg.src = 'https://your-logo-url.com/logo.png';
+            
+            logoImg.onload = function() {
+                logoImg.style.display = 'block';
+                // Convert to data URL for PDF use
+                try {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = Math.min(this.naturalWidth, 200); // Limit size
+                    canvas.height = Math.min(this.naturalHeight, 60);
+                    ctx.drawImage(this, 0, 0, canvas.width, canvas.height);
+                    companyLogoDataUrl = canvas.toDataURL('image/png');
+                } catch (error) {
+                    console.log('Could not convert logo to data URL:', error);
+                }
+            };
+            
+            logoImg.onerror = function() {
+                // Logo failed to load, will remain hidden
+                // User can upload logo via file input
+            };
+        }
+
+        // Load logo on page load
+        window.addEventListener('DOMContentLoaded', loadCompanyLogo);
+
+        // Helper function to normalize gender (combine U and Not Specified)
+        function normalizeGender(gender) {
+            if (!gender || gender.trim() === '' || gender === 'U' || gender === 'Not Specified') {
+                return 'Unknown';
+            }
+            return gender.trim().toUpperCase();
+        }
+
+        // Helper function to get gender CSS class
+        function getGenderClass(gender) {
+            const normalized = normalizeGender(gender);
+            if (normalized === 'F' || normalized === 'FEMALE') {
+                return 'gender-female';
+            } else if (normalized === 'M' || normalized === 'MALE') {
+                return 'gender-male';
+            } else {
+                return 'gender-unknown';
+            }
+        }
+
+        // Display total minutes as hours and minutes
+        function formatHoursMinutes(totalMinutes) {
+            if (!totalMinutes || isNaN(totalMinutes)) {
+                return '0 hrs 0 mins';
+            }
+
+            const rounded = Math.round(totalMinutes);
+            const finalHours = Math.floor(Math.abs(rounded) / 60);
+            const finalMinutes = Math.abs(rounded) % 60;
+
+            if (finalHours === 0 && finalMinutes === 0) {
+                return '0 hrs 0 mins';
+            } else if (finalHours === 0) {
+                return `${finalMinutes} min${finalMinutes !== 1 ? 's' : ''}`;
+            } else if (finalMinutes === 0) {
+                return `${finalHours} hr${finalHours !== 1 ? 's' : ''}`;
+            } else {
+                return `${finalHours} hr${finalHours !== 1 ? 's' : ''} ${finalMinutes} min${finalMinutes !== 1 ? 's' : ''}`;
+            }
+        }
+
+        // Parse Hours / Raw Hours to total minutes ("4:26", "8.30", "-", empty → 0)
+        function parseRowHours(row, hoursCol) {
+            if (!row || !hoursCol) return 0;
+            const v = row[hoursCol];
+            if (v === undefined || v === null || v === '-' || String(v).trim() === '') return 0;
+            const s = String(v).trim().replace(/,/g, '');
+
+            // UKG Detailed Hours: "4:26" = 4 hours 26 minutes
+            if (s.includes(':')) {
+                const parts = s.split(':');
+                const h = parseInt(parts[0], 10);
+                const m = parseInt(parts[1], 10);
+                if (isNaN(h) && isNaN(m)) return 0;
+                return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+            }
+
+            // Legacy decimal: 8.30 = 8 hours 30 minutes
+            const n = parseFloat(s);
+            if (isNaN(n)) return 0;
+            const hours = Math.floor(Math.abs(n));
+            const mins = Math.round((Math.abs(n) - hours) * 100);
+            const total = hours * 60 + mins;
+            return n < 0 ? -total : total;
+        }
+
+        // Helper function to get column value safely
+        function getColumn(row, possibleNames) {
+            if (!row) return null;
+            for (const name of possibleNames) {
+                if (row[name] !== undefined && row[name] !== null) {
+                    return row[name];
+                }
+            }
+            return null;
+        }
+
+        // DOM elements
+        const csvFileInput = document.getElementById('csvFileInput');
+        const loadDefaultBtn = document.getElementById('loadDefaultBtn');
+        const exportAllBtn = document.getElementById('exportAllBtn');
+        const selectFolderBtn = document.getElementById('selectFolderBtn');
+        const employeeList = document.getElementById('employeeList');
+        const summaryTableBody = document.getElementById('summaryTableBody');
+        const statusMessage = document.getElementById('statusMessage');
+        const fileName = document.getElementById('fileName');
+        const folderPath = document.getElementById('folderPath');
+        const exportFolderInfo = document.getElementById('exportFolderInfo');
+        const noDataMessage = document.getElementById('noDataMessage');
+        const employeeSection = document.getElementById('employeeSection');
+        const summarySection = document.getElementById('summarySection');
+        const statsSection = document.getElementById('statsSection');
+        const selectAllBtn = document.getElementById('selectAllBtn');
+        const deselectAllBtn = document.getElementById('deselectAllBtn');
+
+        // Check if running from file:// protocol (local file)
+        if (window.location.protocol === 'file:') {
+            showStatus('Note: For local files, please use "Select CSV File" button instead of "Load Default CSV"', 'info');
+        }
+
+        // Load default CSV file
+        loadDefaultBtn.addEventListener('click', async () => {
+            try {
+                showStatus('Loading CSV file...', 'info');
+                const defaultFiles = [
+                    'DetailedHours-ReportforMonthlyManhours_1775055827447.csv',
+                    'AllTimesheets_1770057730101.csv'
+                ];
+                let text = null;
+                let loadedName = '';
+                for (const fname of defaultFiles) {
+                    const response = await fetch(fname);
+                    if (response.ok) {
+                        text = await response.text();
+                        loadedName = fname;
+                        break;
+                    }
+                }
+                if (!text || text.trim().length === 0) {
+                    throw new Error('Could not load a default CSV. Place DetailedHours-ReportforMonthlyManhours_1775055827447.csv in the same folder or use "Select CSV File".');
+                }
+                fileName.textContent = loadedName;
+                processCSV(text);
+            } catch (error) {
+                console.error('Load CSV error:', error);
+                showStatus('Error loading default CSV: ' + error.message + '. Please use "Select CSV File" button instead.', 'error');
+            }
+        });
+
+        // File input handler
+        csvFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                fileName.textContent = file.name;
+                showStatus('Reading file...', 'info');
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const text = event.target.result;
+                        if (!text || text.trim().length === 0) {
+                            showStatus('Selected file is empty', 'error');
+                            return;
+                        }
+                        processCSV(text);
+                    } catch (error) {
+                        console.error('File read error:', error);
+                        showStatus('Error reading file: ' + error.message, 'error');
+                    }
+                };
+                reader.onerror = () => {
+                    showStatus('Error reading file. Please try again.', 'error');
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // Demographics file input handler
+        document.getElementById('demographicsFileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('demographicsFileName').textContent = file.name;
+                showStatus('Reading demographics file...', 'info');
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const text = event.target.result;
+                        if (!text || text.trim().length === 0) {
+                            showStatus('Demographics file is empty', 'error');
+                            return;
+                        }
+                        processDemographicsCSV(text);
+                    } catch (error) {
+                        console.error('Demographics file read error:', error);
+                        showStatus('Error reading demographics file: ' + error.message, 'error');
+                    }
+                };
+                reader.onerror = () => {
+                    showStatus('Error reading demographics file. Please try again.', 'error');
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // Process Demographics CSV data
+        function processDemographicsCSV(csvText) {
+            try {
+                // Split into lines
+                const lines = csvText.split(/\r?\n/);
+                
+                // Find the header row
+                let headerIndex = -1;
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    if ((line.includes('"Employee Id"') || line.includes('Employee Id')) && 
+                        line.includes('"Gender"') && 
+                        line.includes('"Ethnicity"')) {
+                        headerIndex = i;
+                        break;
+                    }
+                }
+                
+                if (headerIndex === -1) {
+                    throw new Error('Could not find demographics header row');
+                }
+                
+                // Parse header row
+                const headerLine = lines[headerIndex];
+                const headers = [];
+                let currentField = '';
+                let inQuotes = false;
+                
+                for (let i = 0; i < headerLine.length; i++) {
+                    const char = headerLine[i];
+                    if (char === '"') {
+                        if (inQuotes && headerLine[i + 1] === '"') {
+                            currentField += '"';
+                            i++;
+                        } else {
+                            inQuotes = !inQuotes;
+                        }
+                    } else if (char === ',' && !inQuotes) {
+                        headers.push(currentField.trim());
+                        currentField = '';
+                    } else {
+                        currentField += char;
+                    }
+                }
+                if (currentField.trim()) {
+                    headers.push(currentField.trim());
+                }
+                
+                // Parse data rows
+                demographicsData.clear();
+                for (let i = headerIndex + 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line || line === '') continue;
+                    
+                    const values = [];
+                    currentField = '';
+                    inQuotes = false;
+                    
+                    for (let j = 0; j < line.length; j++) {
+                        const char = line[j];
+                        if (char === '"') {
+                            if (inQuotes && line[j + 1] === '"') {
+                                currentField += '"';
+                                j++;
+                            } else {
+                                inQuotes = !inQuotes;
+                            }
+                        } else if (char === ',' && !inQuotes) {
+                            values.push(currentField.trim());
+                            currentField = '';
+                        } else {
+                            currentField += char;
+                        }
+                    }
+                    if (currentField.trim() || values.length > 0) {
+                        values.push(currentField.trim());
+                    }
+                    
+                    if (values.length > 0 && values[0] && values[0] !== '') {
+                        const empId = values[headers.indexOf('Employee Id')];
+                        if (empId) {
+                            demographicsData.set(empId, {
+                                gender: values[headers.indexOf('Gender')] || 'Not Specified',
+                                ethnicity: values[headers.indexOf('Ethnicity')] || 'Not Specified'
+                            });
+                        }
+                    }
+                }
+                
+                showStatus(`Demographics loaded: ${demographicsData.size} employees`, 'success');
+                
+                // Update summary if timesheet data is already loaded
+                if (csvData.length > 0) {
+                    updateSummary();
+                }
+            } catch (error) {
+                console.error('Process demographics CSV error:', error);
+                showStatus('Error processing demographics CSV: ' + error.message, 'error');
+            }
+        }
+
+        // Process CSV data
+        function processCSV(csvText) {
+            try {
+                showStatus('Processing CSV file...', 'info');
+                
+                // Split into lines
+                const lines = csvText.split(/\r?\n/);
+                
+                // Find header row: Detailed Hours report (Hours + Site Name Full Path) or legacy All Timesheets (Raw Hours + Default Site)
+                let headerIndex = -1;
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    const hasEmp = line.includes('"Employee Id"') || line.includes('Employee Id');
+                    const hasFirst = line.includes('"First Name"') || line.includes('First Name');
+                    const hasHours = line.includes('"Hours"') && !line.includes('"Raw Hours"'); // new report
+                    const hasRawHours = line.includes('"Raw Hours"');
+                    const hasPunchSite = line.includes('Site Name Full Path');
+                    const hasDefaultSite = line.includes('"Default Site Name Full Path"');
+                    if (hasEmp && hasFirst && ((hasHours && hasPunchSite) || (hasRawHours && hasDefaultSite))) {
+                        headerIndex = i;
+                        break;
+                    }
+                }
+                
+                if (headerIndex === -1) {
+                    for (let i = 0; i < lines.length; i++) {
+                        const line = lines[i];
+                        if (line.includes('Employee Id') && line.includes('First Name') &&
+                            (line.includes('Hours') || line.includes('Raw Hours')) &&
+                            (line.includes('Site Name Full Path') || line.includes('Default Site Name Full Path'))) {
+                            headerIndex = i;
+                            break;
+                        }
+                    }
+                }
+                
+                if (headerIndex === -1) {
+                    throw new Error('Could not find header row. Expected Employee Id, First Name, Hours (or Raw Hours), and Site Name Full Path (or Default Site Name Full Path).');
+                }
+                
+                console.log('Found header at line', headerIndex + 1, ':', lines[headerIndex].substring(0, 100));
+                
+                // Parse header row - remove quotes and split by comma
+                const headerLine = lines[headerIndex];
+                const headers = [];
+                let currentField = '';
+                let inQuotes = false;
+                
+                for (let i = 0; i < headerLine.length; i++) {
+                    const char = headerLine[i];
+                    if (char === '"') {
+                        if (inQuotes && headerLine[i + 1] === '"') {
+                            // Escaped quote
+                            currentField += '"';
+                            i++; // Skip next quote
+                        } else {
+                            // Toggle quote state
+                            inQuotes = !inQuotes;
+                            // Don't add quote to field
+                        }
+                    } else if (char === ',' && !inQuotes) {
+                        // End of field
+                        headers.push(currentField.trim());
+                        currentField = '';
+                    } else {
+                        currentField += char;
+                    }
+                }
+                // Add last field
+                if (currentField.trim()) {
+                    headers.push(currentField.trim());
+                }
+                
+                console.log('Detected headers:', headers);
+                console.log('Number of headers:', headers.length);
+                
+                // Verify we got the expected headers
+                if (headers.length < 8) {
+                    throw new Error(`Expected at least 8 columns but found ${headers.length}. Header line: ${headerLine.substring(0, 200)}`);
+                }
+                
+                if (!headers.includes('Employee Id')) {
+                    throw new Error(`Header "Employee Id" not found. Found headers: ${headers.join(', ')}`);
+                }
+                
+                const hoursCol = headers.find(h => h === 'Hours' || h === 'Raw Hours');
+                const siteCol = headers.find(h => h === 'Site Name Full Path' || h === 'Default Site Name Full Path' || h.trim() === 'Site Name Full Path');
+                if (!hoursCol) {
+                    showStatus('Missing "Hours" or "Raw Hours" column. Found: ' + headers.join(', '), 'error');
+                    return;
+                }
+                if (!siteCol) {
+                    showStatus('Missing site column (Site Name Full Path or Default Site Name Full Path). Found: ' + headers.join(', '), 'error');
+                    return;
+                }
+                const approvalCol = headers.includes('Approval State') ? 'Approval State' : null;
+                
+                // Parse data rows
+                csvData = [];
+                for (let i = headerIndex + 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line || line === '' || line.startsWith('"Total"')) {
+                        continue; // Skip empty lines and total row
+                    }
+                    
+                    // Parse CSV line with quoted fields
+                    const values = [];
+                    currentField = '';
+                    inQuotes = false;
+                    
+                    for (let j = 0; j < line.length; j++) {
+                        const char = line[j];
+                        if (char === '"') {
+                            if (inQuotes && line[j + 1] === '"') {
+                                // Escaped quote
+                                currentField += '"';
+                                j++; // Skip next quote
+                            } else {
+                                // Toggle quote state
+                                inQuotes = !inQuotes;
+                            }
+                        } else if (char === ',' && !inQuotes) {
+                            // End of field
+                            values.push(currentField.trim());
+                            currentField = '';
+                        } else {
+                            currentField += char;
+                        }
+                    }
+                    // Add last field
+                    if (currentField.trim() || values.length > 0) {
+                        values.push(currentField.trim());
+                    }
+                    
+                    // Create row object
+                    if (values.length > 0 && values[0] && values[0] !== '') {
+                        const row = {};
+                        headers.forEach((header, idx) => {
+                            row[header] = values[idx] || '';
+                        });
+                        
+                        // Only add rows with Employee Id
+                        if (row['Employee Id'] && row['Employee Id'].trim() !== '') {
+                            csvData.push(row);
+                        }
+                    }
+                }
+                
+                if (csvData.length === 0) {
+                    showStatus('No valid data rows found in CSV. Please check the file format.', 'error');
+                    console.error('Parsed headers:', headers);
+                    console.error('Sample line:', lines[headerIndex + 1]);
+                    return;
+                }
+                
+                console.log(`Loaded ${csvData.length} rows of data`);
+                console.log('Sample row:', csvData[0]);
+                console.log('Available columns:', Object.keys(csvData[0]));
+                
+                // Column map: site column is punch location for Detailed Hours export
+                columnMap = {
+                    'Employee Id': 'Employee Id',
+                    'First Name': 'First Name',
+                    'Last Name': 'Last Name',
+                    'Raw Hours': hoursCol,
+                    'Timesheet Start': headers.includes('Timesheet Start') ? 'Timesheet Start' : null,
+                    'Timesheet End': headers.includes('Timesheet End') ? 'Timesheet End' : null,
+                    'Default Site Name Full Path': siteCol,
+                    'Approval State': approvalCol
+                };
+                
+                // Initialize all employees as selected
+                const empIdCol = columnMap['Employee Id'];
+                const uniqueEmployees = new Set(csvData.map(row => row[empIdCol]));
+                selectedEmployees = new Set(uniqueEmployees);
+                
+                displayEmployees();
+                updateSummary();
+                showStatus(`CSV loaded successfully! Found ${csvData.length} records.`, 'success');
+                noDataMessage.style.display = 'none';
+                employeeSection.style.display = 'block';
+                summarySection.style.display = 'block';
+                statsSection.style.display = 'grid';
+                exportAllBtn.disabled = false;
+                
+            } catch (error) {
+                console.error('Process CSV error:', error);
+                showStatus('Error processing CSV: ' + error.message, 'error');
+            }
+        }
+
+        // Display employees grouped by cost center
+        function displayEmployees() {
+            const empIdCol = columnMap['Employee Id'];
+            const firstNameCol = columnMap['First Name'];
+            const lastNameCol = columnMap['Last Name'];
+            const costCenterCol = columnMap['Default Site Name Full Path'];
+            
+            // Group employees by cost center
+            const employeesByCostCenter = new Map();
+            const uniqueEmployees = new Map();
+            
+            csvData.forEach(row => {
+                const empId = row[empIdCol];
+                const costCenter = row[costCenterCol] || '(No Cost Center)';
+                
+                if (!uniqueEmployees.has(empId)) {
+                    const demographics = demographicsData.get(empId) || { gender: 'Not Specified', ethnicity: 'Not Specified' };
+                    const emp = {
+                        id: empId,
+                        firstName: row[firstNameCol] || '',
+                        lastName: row[lastNameCol] || '',
+                        name: `${row[firstNameCol] || ''} ${row[lastNameCol] || ''}`.trim(),
+                        gender: demographics.gender || 'Not Specified'
+                    };
+                    uniqueEmployees.set(empId, emp);
+                }
+                
+                if (!employeesByCostCenter.has(costCenter)) {
+                    employeesByCostCenter.set(costCenter, new Set());
+                }
+                employeesByCostCenter.get(costCenter).add(empId);
+            });
+            
+            employeesByCostCenter.forEach((idSet, site) => {
+                employeesByCostCenter.set(site, Array.from(idSet).map(id => uniqueEmployees.get(id)).filter(Boolean));
+            });
+
+            // Populate cost center filter dropdown
+            const costCenterFilter = document.getElementById('costCenterFilter');
+            const currentFilter = costCenterFilter.value;
+            costCenterFilter.innerHTML = '<option value="">All Cost Centers</option>';
+            
+            Array.from(employeesByCostCenter.keys())
+                .sort()
+                .forEach(cc => {
+                    const option = document.createElement('option');
+                    option.value = cc;
+                    option.textContent = `${cc} (${employeesByCostCenter.get(cc).length} employees)`;
+                    costCenterFilter.appendChild(option);
+                });
+            
+            if (currentFilter) {
+                costCenterFilter.value = currentFilter;
+            }
+
+            // Render employee list grouped by cost center
+            employeeList.innerHTML = '';
+            
+            const sortedCostCenters = Array.from(employeesByCostCenter.keys()).sort();
+            const filterValue = costCenterFilter.value;
+            
+            sortedCostCenters.forEach(costCenter => {
+                // Apply filter
+                if (filterValue && costCenter !== filterValue) {
+                    return;
+                }
+                
+                const employees = employeesByCostCenter.get(costCenter);
+                employees.sort((a, b) => a.name.localeCompare(b.name));
+                
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'cost-center-group';
+                groupDiv.dataset.costCenter = costCenter;
+                
+                const selectedInGroup = employees.filter(emp => selectedEmployees.has(emp.id)).length;
+                
+                const safeId = costCenter.replace(/[^a-zA-Z0-9]/g, '_');
+                groupDiv.innerHTML = `
+                    <div class="cost-center-header active" onclick="toggleCostCenterGroup('${costCenter.replace(/'/g, "\\'")}')">
+                        <div class="cost-center-title">${costCenter}</div>
+                        <div class="cost-center-actions">
+                            <span class="cost-center-count">${selectedInGroup}/${employees.length} selected</span>
+                            <button class="btn-secondary btn-small" onclick="event.stopPropagation(); selectCostCenterEmployees('${costCenter.replace(/'/g, "\\'")}')">Select All</button>
+                            <button class="btn-secondary btn-small" onclick="event.stopPropagation(); deselectCostCenterEmployees('${costCenter.replace(/'/g, "\\'")}')">Deselect All</button>
+                            <span class="cost-center-toggle">▼</span>
+                        </div>
+                    </div>
+                    <div class="cost-center-employees expanded" id="cc_${safeId}">
+                        ${employees.map(emp => {
+                            const genderClass = getGenderClass(emp.gender);
+                            const rowId = 'emp_' + String(emp.id).replace(/[^a-zA-Z0-9]/g, '_') + '_' + safeId;
+                            return `
+                            <div class="employee-item ${genderClass}">
+                                <input type="checkbox" class="emp-cb" data-emp-id="${emp.id}" id="${rowId}" value="${emp.id}" ${selectedEmployees.has(emp.id) ? 'checked' : ''}>
+                                <label for="${rowId}">${emp.name} (ID: ${emp.id})</label>
+                            </div>
+                        `;
+                        }).join('')}
+                    </div>
+                `;
+                
+                employeeList.appendChild(groupDiv);
+                
+                // Sync checkboxes for same employee across multiple sites
+                groupDiv.querySelectorAll('input.emp-cb').forEach(checkbox => {
+                    checkbox.addEventListener('change', (e) => {
+                        const empId = e.target.value;
+                        const checked = e.target.checked;
+                        document.querySelectorAll('input.emp-cb').forEach(cb => {
+                            if (cb.value === empId) cb.checked = checked;
+                        });
+                        if (checked) {
+                            selectedEmployees.add(empId);
+                        } else {
+                            selectedEmployees.delete(empId);
+                        }
+                        updateSummary();
+                        updateSelectedCount();
+                        updateCostCenterCounts();
+                    });
+                });
+            });
+
+            updateSelectedCount();
+            updateStats();
+        }
+
+        // Toggle cost center group expand/collapse
+        window.toggleCostCenterGroup = function(costCenter) {
+            const safeId = costCenter.replace(/[^a-zA-Z0-9]/g, '_');
+            const employeesDiv = document.getElementById(`cc_${safeId}`);
+            const header = employeesDiv.previousElementSibling;
+            
+            if (employeesDiv.classList.contains('expanded')) {
+                employeesDiv.classList.remove('expanded');
+                header.classList.remove('active');
+                header.querySelector('.cost-center-toggle').textContent = '▶';
+            } else {
+                employeesDiv.classList.add('expanded');
+                header.classList.add('active');
+                header.querySelector('.cost-center-toggle').textContent = '▼';
+            }
+        };
+
+        // Select all employees in a cost center
+        window.selectCostCenterEmployees = function(costCenter) {
+            const groupDiv = document.querySelector(`[data-cost-center="${costCenter}"]`);
+            if (!groupDiv) return;
+            
+            groupDiv.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.checked = true;
+                selectedEmployees.add(checkbox.value);
+            });
+            updateSummary();
+            updateSelectedCount();
+            updateCostCenterCounts();
+        };
+
+        // Deselect all employees in a cost center
+        window.deselectCostCenterEmployees = function(costCenter) {
+            const groupDiv = document.querySelector(`[data-cost-center="${costCenter}"]`);
+            if (!groupDiv) return;
+            
+            groupDiv.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.checked = false;
+                selectedEmployees.delete(checkbox.value);
+            });
+            updateSummary();
+            updateSelectedCount();
+            updateCostCenterCounts();
+        };
+
+        // Update cost center selection counts
+        function updateCostCenterCounts() {
+            document.querySelectorAll('.cost-center-group').forEach(group => {
+                const costCenter = group.dataset.costCenter;
+                const checkboxes = group.querySelectorAll('input[type="checkbox"]');
+                const selected = Array.from(checkboxes).filter(cb => cb.checked).length;
+                const total = checkboxes.length;
+                
+                const countSpan = group.querySelector('.cost-center-count');
+                if (countSpan) {
+                    countSpan.textContent = `${selected}/${total} selected`;
+                }
+            });
+        }
+
+        // Update selected count display
+        function updateSelectedCount() {
+            // Count visible checkboxes (respects filter)
+            const visibleCheckboxes = document.querySelectorAll('#employeeList input[type="checkbox"]');
+            const visibleSelected = Array.from(visibleCheckboxes).filter(cb => cb.checked).length;
+            
+            // Count all employees (for total)
+            const empIdCol = columnMap['Employee Id'];
+            const allUniqueEmployees = new Set(csvData.map(row => row[empIdCol]));
+            const allSelected = Array.from(allUniqueEmployees).filter(id => selectedEmployees.has(id)).length;
+            
+            const filterValue = document.getElementById('costCenterFilter').value;
+            if (filterValue) {
+                // Show filtered count / total count
+                document.getElementById('selectedCount').textContent = `${visibleSelected} (${allSelected} total)`;
+                document.getElementById('totalCount').textContent = `${visibleCheckboxes.length} (${allUniqueEmployees.size} total)`;
+            } else {
+                document.getElementById('selectedCount').textContent = allSelected;
+                document.getElementById('totalCount').textContent = allUniqueEmployees.size;
+            }
+        }
+
+        // Select all employees
+        selectAllBtn.addEventListener('click', () => {
+            document.querySelectorAll('#employeeList input[type="checkbox"]').forEach(cb => {
+                cb.checked = true;
+                selectedEmployees.add(cb.value);
+            });
+            updateSummary();
+            updateSelectedCount();
+            updateCostCenterCounts();
+        });
+
+        // Deselect all employees
+        deselectAllBtn.addEventListener('click', () => {
+            document.querySelectorAll('#employeeList input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+                selectedEmployees.delete(cb.value);
+            });
+            updateSummary();
+            updateSelectedCount();
+            updateCostCenterCounts();
+        });
+
+        // Cost center filter change handler
+        document.getElementById('costCenterFilter').addEventListener('change', () => {
+            displayEmployees();
+        });
+
+        // Calculate and display summary
+        function updateSummary() {
+            const empIdCol = columnMap['Employee Id'];
+            const costCenterCol = columnMap['Default Site Name Full Path'];
+            const rawHoursCol = columnMap['Raw Hours'];
+            const firstNameCol = columnMap['First Name'];
+            const lastNameCol = columnMap['Last Name'];
+            
+            // Filter data by selected employees
+            const filteredData = csvData.filter(row => selectedEmployees.has(row[empIdCol]));
+            
+            // Group by cost center, then by employee
+            const costCenterMap = new Map();
+            const employeeMap = new Map(); // Store employee details
+            
+            filteredData.forEach(row => {
+                const costCenter = row[costCenterCol] || '(No Cost Center)';
+                const rawHours = parseRowHours(row, rawHoursCol);
+                const empId = row[empIdCol];
+                
+                // Get demographics info
+                const demographics = demographicsData.get(empId) || { gender: 'Not Specified', ethnicity: 'Not Specified' };
+                
+                // Store employee info
+                if (!employeeMap.has(empId)) {
+                    employeeMap.set(empId, {
+                        id: empId,
+                        firstName: row[firstNameCol] || '',
+                        lastName: row[lastNameCol] || '',
+                        name: `${row[firstNameCol] || ''} ${row[lastNameCol] || ''}`.trim(),
+                        gender: demographics.gender,
+                        ethnicity: demographics.ethnicity
+                    });
+                }
+                
+                if (!costCenterMap.has(costCenter)) {
+                    costCenterMap.set(costCenter, {
+                        name: costCenter,
+                        totalHours: 0,
+                        employees: new Map(), // Map of empId -> hours
+                        genderBreakdown: new Map(), // Map of gender -> hours
+                        ethnicityBreakdown: new Map() // Map of ethnicity -> hours
+                    });
+                }
+                
+                const center = costCenterMap.get(costCenter);
+                center.totalHours += rawHours;
+                
+                if (!center.employees.has(empId)) {
+                    center.employees.set(empId, 0);
+                }
+                center.employees.set(empId, center.employees.get(empId) + rawHours);
+                
+                // Update gender breakdown (normalize: combine U and Not Specified)
+                const rawGender = demographics.gender || 'Not Specified';
+                const normalizedGender = normalizeGender(rawGender);
+                const displayGender = normalizedGender === 'F' || normalizedGender === 'FEMALE' ? 'Female (F)' :
+                                     normalizedGender === 'M' || normalizedGender === 'MALE' ? 'Male (M)' : 'Unknown (U)';
+                
+                if (!center.genderBreakdown.has(displayGender)) {
+                    center.genderBreakdown.set(displayGender, 0);
+                }
+                center.genderBreakdown.set(displayGender, center.genderBreakdown.get(displayGender) + rawHours);
+                
+                // Update ethnicity breakdown
+                const ethnicity = demographics.ethnicity || 'Not Specified';
+                if (!center.ethnicityBreakdown.has(ethnicity)) {
+                    center.ethnicityBreakdown.set(ethnicity, 0);
+                }
+                center.ethnicityBreakdown.set(ethnicity, center.ethnicityBreakdown.get(ethnicity) + rawHours);
+            });
+
+            // Sort by cost center name
+            const sortedCenters = Array.from(costCenterMap.values())
+                .sort((a, b) => a.name.localeCompare(b.name));
+
+            // Update table
+            summaryTableBody.innerHTML = '';
+            sortedCenters.forEach((center, index) => {
+                // Add spacer row between cost centers (except before the first one)
+                if (index > 0) {
+                    const spacerTr = document.createElement('tr');
+                    spacerTr.className = 'cost-center-spacer';
+                    spacerTr.innerHTML = '<td colspan="4" style="height: 30px; background: #ffffff;"></td>';
+                    summaryTableBody.appendChild(spacerTr);
+                }
+                
+                // Main cost center row
+                const tr = document.createElement('tr');
+                tr.className = 'cost-center-row';
+                tr.innerHTML = `
+                    <td colspan="4" style="background: #f8f9fa; font-weight: 600; padding: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>${center.name || '(No Cost Center)'}</span>
+                            <div style="display: flex; gap: 20px; align-items: center;">
+                                <span style="color: #27ae60; font-weight: 600;">Total: ${formatHoursMinutes(center.totalHours)}</span>
+                                <span style="color: #7f8c8d;">${center.employees.size} employee(s)</span>
+                                <button class="btn-secondary btn-small" onclick="generatePDFForSite('${center.name.replace(/'/g, "\\'")}')">
+                                    Generate PDF
+                                </button>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                summaryTableBody.appendChild(tr);
+                
+                // Employee details row (always visible)
+                const detailsTr = document.createElement('tr');
+                detailsTr.className = 'cost-center-details';
+                detailsTr.id = `details_${center.name.replace(/[^a-zA-Z0-9]/g, '_')}`;
+                
+                // Sort employees by name
+                const sortedEmployees = Array.from(center.employees.entries())
+                    .map(([empId, hours]) => ({
+                        ...employeeMap.get(empId),
+                        hours: hours
+                    }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+                
+                // Sort gender breakdown
+                const sortedGenderBreakdown = Array.from(center.genderBreakdown.entries())
+                    .sort((a, b) => b[1] - a[1]); // Sort by hours descending
+                
+                // Sort ethnicity breakdown
+                const sortedEthnicityBreakdown = Array.from(center.ethnicityBreakdown.entries())
+                    .sort((a, b) => b[1] - a[1]); // Sort by hours descending
+                
+                detailsTr.innerHTML = `
+                    <td colspan="4" style="padding: 15px;">
+                        <div style="display: flex; gap: 15px; align-items: flex-start;">
+                            <!-- Left Column: Employee List -->
+                            <div style="flex: 1; min-width: 0;">
+                                <table style="width: 100%; border-collapse: collapse; background: white;">
+                                    <thead style="background: #495057;">
+                                        <tr>
+                                            <th style="padding: 10px; text-align: left; font-size: 13px; color: #ffffff;">Employee Name</th>
+                                            <th style="padding: 10px; text-align: left; font-size: 13px; color: #ffffff;">Employee ID</th>
+                                            <th style="padding: 10px; text-align: right; font-size: 13px; color: #ffffff;">Man Hours</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${sortedEmployees.map(emp => {
+                                            const genderClass = getGenderClass(emp.gender);
+                                            return `
+                                            <tr class="${genderClass}" style="border-bottom: 1px solid #f0f0f0;">
+                                                <td style="padding: 10px; font-size: 13px;">${emp.name || '(No Name)'}</td>
+                                                <td style="padding: 10px; font-size: 13px; color: #7f8c8d;">${emp.id}</td>
+                                                <td style="padding: 10px; text-align: right; font-size: 13px; font-weight: 600; color: #27ae60;">${formatHoursMinutes(emp.hours)}</td>
+                                            </tr>
+                                        `;
+                                        }).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- Right Column: Demographics Breakdowns -->
+                            <div style="flex: 0 0 350px; display: flex; flex-direction: column; gap: 15px;">
+                                ${sortedGenderBreakdown.length > 0 ? `
+                                    <div style="padding: 15px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px;">
+                                        <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #2c3e50; font-weight: 600;">Hours by Gender</h4>
+                                        <table style="width: 100%; border-collapse: collapse;">
+                                            <thead style="background: #495057;">
+                                                <tr>
+                                                    <th style="padding: 8px; text-align: left; font-size: 12px; color: #ffffff;">Gender</th>
+                                                    <th style="padding: 8px; text-align: right; font-size: 12px; color: #ffffff;">Total Hours</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${sortedGenderBreakdown.map(([gender, hours]) => `
+                                                    <tr style="border-bottom: 1px solid #e0e0e0;">
+                                                        <td style="padding: 8px; font-size: 12px;">${gender}</td>
+                                                        <td style="padding: 8px; text-align: right; font-size: 12px; font-weight: 600; color: #27ae60;">${formatHoursMinutes(hours)}</td>
+                                                    </tr>
+                                                `).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ` : ''}
+                                ${sortedEthnicityBreakdown.length > 0 ? `
+                                    <div style="padding: 15px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px;">
+                                        <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #2c3e50; font-weight: 600;">Hours by Ethnicity</h4>
+                                        <table style="width: 100%; border-collapse: collapse;">
+                                            <thead style="background: #495057;">
+                                                <tr>
+                                                    <th style="padding: 8px; text-align: left; font-size: 12px; color: #ffffff;">Ethnicity</th>
+                                                    <th style="padding: 8px; text-align: right; font-size: 12px; color: #ffffff;">Total Hours</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${sortedEthnicityBreakdown.map(([ethnicity, hours]) => `
+                                                    <tr style="border-bottom: 1px solid #e0e0e0;">
+                                                        <td style="padding: 8px; font-size: 12px;">${ethnicity}</td>
+                                                        <td style="padding: 8px; text-align: right; font-size: 12px; font-weight: 600; color: #27ae60;">${formatHoursMinutes(hours)}</td>
+                                                    </tr>
+                                                `).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </td>
+                `;
+                summaryTableBody.appendChild(detailsTr);
+            });
+
+            updateStats();
+        }
+
+
+        // Update statistics
+        function updateStats() {
+            const empIdCol = columnMap['Employee Id'];
+            const rawHoursCol = columnMap['Raw Hours'];
+            const costCenterCol = columnMap['Default Site Name Full Path'];
+            
+            const uniqueEmployees = new Set(csvData.map(row => row[empIdCol]));
+            const filteredData = csvData.filter(row => selectedEmployees.has(row[empIdCol]));
+            const totalHours = filteredData.reduce((sum, row) => {
+                return sum + parseRowHours(row, rawHoursCol);
+            }, 0);
+            
+            const costCenters = new Set();
+            filteredData.forEach(row => {
+                const cc = row[costCenterCol] || '(No Cost Center)';
+                if (cc) costCenters.add(cc);
+            });
+
+            document.getElementById('totalEmployees').textContent = uniqueEmployees.size;
+            document.getElementById('selectedEmployees').textContent = selectedEmployees.size;
+            document.getElementById('totalCostCenters').textContent = costCenters.size;
+            document.getElementById('totalHours').textContent = formatHoursMinutes(totalHours);
+        }
+
+        // Select export folder
+        selectFolderBtn.addEventListener('click', async () => {
+            try {
+                if ('showDirectoryPicker' in window) {
+                    exportFolderHandle = await window.showDirectoryPicker();
+                    folderPath.textContent = exportFolderHandle.name;
+                    exportFolderInfo.style.display = 'block';
+                    showStatus('Export folder selected: ' + exportFolderHandle.name, 'success');
+                } else {
+                    showStatus('Folder selection not supported in this browser. PDFs will download to default Downloads folder.', 'info');
+                }
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    showStatus('Error selecting folder: ' + error.message, 'error');
+                }
+            }
+        });
+
+        // Generate PDF for a specific site
+        window.generatePDFForSite = async function(costCenterName) {
+            try {
+                const empIdCol = columnMap['Employee Id'];
+                const costCenterCol = columnMap['Default Site Name Full Path'];
+                const rawHoursCol = columnMap['Raw Hours'];
+                const firstNameCol = columnMap['First Name'];
+                const lastNameCol = columnMap['Last Name'];
+                const timesheetStartCol = columnMap['Timesheet Start'];
+                const timesheetEndCol = columnMap['Timesheet End'];
+                const approvalStateCol = columnMap['Approval State'];
+                
+                const filteredData = csvData.filter(row => 
+                    selectedEmployees.has(row[empIdCol]) &&
+                    (row[costCenterCol] || '(No Cost Center)') === costCenterName
+                );
+
+                if (filteredData.length === 0) {
+                    showStatus('No data found for cost center: ' + costCenterName, 'error');
+                    return;
+                }
+
+                // Calculate totals
+                const totalHours = filteredData.reduce((sum, row) => {
+                    return sum + parseRowHours(row, rawHoursCol);
+                }, 0);
+
+                const employees = new Set();
+                filteredData.forEach(row => employees.add(row[empIdCol]));
+
+                // Group by employee and calculate demographics breakdowns
+                const employeeMap = new Map();
+                const genderBreakdown = new Map();
+                const ethnicityBreakdown = new Map();
+                
+                filteredData.forEach(row => {
+                    const empId = row[empIdCol];
+                    const hours = parseRowHours(row, rawHoursCol);
+                    const demographics = demographicsData.get(empId) || { gender: 'Not Specified', ethnicity: 'Not Specified' };
+                    
+                    if (!employeeMap.has(empId)) {
+                        employeeMap.set(empId, {
+                            id: empId,
+                            name: `${row[firstNameCol] || ''} ${row[lastNameCol] || ''}`.trim(),
+                            hours: 0,
+                            records: []
+                        });
+                    }
+                    const emp = employeeMap.get(empId);
+                    emp.hours += hours;
+                    if (hours > 0) {
+                        let startCell = '';
+                        let endCell = '';
+                        if (row['Date']) {
+                            startCell = row['Date'];
+                            endCell = `${(row['Start'] || '').trim()} - ${(row['End'] || '').trim()}`;
+                        } else {
+                            startCell = timesheetStartCol ? row[timesheetStartCol] || '' : '';
+                            endCell = timesheetEndCol ? row[timesheetEndCol] || '' : '';
+                        }
+                        const stateStr = approvalStateCol
+                            ? (row[approvalStateCol] || '')
+                            : [row['Missed Punch'], row['Is Time Off']].filter(Boolean).join(' ').trim();
+                        emp.records.push({
+                            start: startCell,
+                            end: endCell,
+                            hours: hours,
+                            state: stateStr
+                        });
+                    }
+                    
+                    // Update gender breakdown (match dashboard labels)
+                    const rawG = demographics.gender || 'Not Specified';
+                    const normG = normalizeGender(rawG);
+                    const displayGender = normG === 'F' || normG === 'FEMALE' ? 'Female (F)' :
+                        normG === 'M' || normG === 'MALE' ? 'Male (M)' : 'Unknown (U)';
+                    if (!genderBreakdown.has(displayGender)) {
+                        genderBreakdown.set(displayGender, 0);
+                    }
+                    genderBreakdown.set(displayGender, genderBreakdown.get(displayGender) + hours);
+                    
+                    // Update ethnicity breakdown
+                    const ethnicity = demographics.ethnicity || 'Not Specified';
+                    if (!ethnicityBreakdown.has(ethnicity)) {
+                        ethnicityBreakdown.set(ethnicity, 0);
+                    }
+                    ethnicityBreakdown.set(ethnicity, ethnicityBreakdown.get(ethnicity) + hours);
+                });
+
+                // Generate PDF
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                let yPos = 20;
+                
+                // Add logo if available
+                if (companyLogoDataUrl) {
+                    try {
+                        doc.addImage(companyLogoDataUrl, 'PNG', 14, yPos, 40, 15);
+                        yPos += 20;
+                    } catch (error) {
+                        console.log('Could not add logo to PDF:', error);
+                    }
+                }
+                
+                // Title
+                doc.setFontSize(18);
+                doc.text('Monthly Man Hours Report', 14, yPos);
+                yPos += 10;
+                
+                // Cost Center
+                doc.setFontSize(14);
+                doc.text(`Site (punch location): ${costCenterName}`, 14, yPos);
+                yPos += 10;
+                
+                // Report Date
+                const reportDate = new Date().toLocaleDateString('en-US', { 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric' 
+                });
+                doc.setFontSize(10);
+                doc.text(`Report Generated: ${reportDate}`, 14, yPos);
+                yPos += 10;
+                
+                // Summary
+                doc.setFontSize(12);
+                doc.text(`Total Hours: ${formatHoursMinutes(totalHours)}`, 14, yPos);
+                yPos += 6;
+                doc.text(`Total Employees: ${employees.size}`, 14, yPos);
+                yPos += 10;
+                
+                // Employee details table
+                const pageHeight = doc.internal.pageSize.height;
+                const margin = 14;
+                const lineHeight = 7;
+                
+                // Table header
+                doc.setFontSize(10);
+                doc.setFont(undefined, 'bold');
+                doc.text('Employee', margin, yPos);
+                doc.text('Total Hours', margin + 80, yPos);
+                doc.text('Timesheet Periods', margin + 120, yPos);
+                yPos += lineHeight;
+                
+                // Draw line
+                doc.setLineWidth(0.5);
+                doc.line(margin, yPos - 2, 200, yPos - 2);
+                yPos += 3;
+                
+                // Employee rows
+                doc.setFont(undefined, 'normal');
+                Array.from(employeeMap.values())
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .forEach(emp => {
+                        // Check if we need a new page
+                        if (yPos > pageHeight - 30) {
+                            doc.addPage();
+                            yPos = 20;
+                        }
+                        
+                        doc.setFontSize(9);
+                        doc.text(`${emp.name} (ID: ${emp.id})`, margin, yPos);
+                        doc.text(formatHoursMinutes(emp.hours), margin + 80, yPos);
+                        doc.text(`${emp.records.length} period(s)`, margin + 120, yPos);
+                        yPos += lineHeight + 2;
+                        
+                        // Add timesheet details
+                        if (emp.records.length > 0) {
+                            doc.setFontSize(8);
+                            emp.records.forEach(record => {
+                                if (yPos > pageHeight - 20) {
+                                    doc.addPage();
+                                    yPos = 20;
+                                }
+                                const periodText = `${record.start} - ${record.end}: ${formatHoursMinutes(record.hours)} (${record.state})`;
+                                doc.text(periodText, margin + 5, yPos);
+                                yPos += lineHeight;
+                            });
+                            yPos += 2;
+                        }
+                    });
+
+                // Add gender breakdown if available
+                if (genderBreakdown.size > 0) {
+                    yPos += 10;
+                    if (yPos > pageHeight - 30) {
+                        doc.addPage();
+                        yPos = 20;
+                    }
+                    
+                    doc.setFontSize(12);
+                    doc.setFont(undefined, 'bold');
+                    doc.text('Hours by Gender', margin, yPos);
+                    yPos += 8;
+                    
+                    doc.setFontSize(10);
+                    doc.setFont(undefined, 'bold');
+                    doc.text('Gender', margin, yPos);
+                    doc.text('Total Hours', margin + 80, yPos);
+                    yPos += lineHeight;
+                    
+                    doc.setLineWidth(0.5);
+                    doc.line(margin, yPos - 2, 200, yPos - 2);
+                    yPos += 3;
+                    
+                    doc.setFont(undefined, 'normal');
+                    Array.from(genderBreakdown.entries())
+                        .sort((a, b) => b[1] - a[1])
+                        .forEach(([gender, hours]) => {
+                            if (yPos > pageHeight - 20) {
+                                doc.addPage();
+                                yPos = 20;
+                            }
+                            doc.text(gender, margin, yPos);
+                            doc.text(formatHoursMinutes(hours), margin + 80, yPos);
+                            yPos += lineHeight;
+                        });
+                }
+
+                // Add ethnicity breakdown if available
+                if (ethnicityBreakdown.size > 0) {
+                    yPos += 10;
+                    if (yPos > pageHeight - 30) {
+                        doc.addPage();
+                        yPos = 20;
+                    }
+                    
+                    doc.setFontSize(12);
+                    doc.setFont(undefined, 'bold');
+                    doc.text('Hours by Ethnicity', margin, yPos);
+                    yPos += 8;
+                    
+                    doc.setFontSize(10);
+                    doc.setFont(undefined, 'bold');
+                    doc.text('Ethnicity', margin, yPos);
+                    doc.text('Total Hours', margin + 80, yPos);
+                    yPos += lineHeight;
+                    
+                    doc.setLineWidth(0.5);
+                    doc.line(margin, yPos - 2, 200, yPos - 2);
+                    yPos += 3;
+                    
+                    doc.setFont(undefined, 'normal');
+                    Array.from(ethnicityBreakdown.entries())
+                        .sort((a, b) => b[1] - a[1])
+                        .forEach(([ethnicity, hours]) => {
+                            if (yPos > pageHeight - 20) {
+                                doc.addPage();
+                                yPos = 20;
+                            }
+                            doc.text(ethnicity, margin, yPos);
+                            doc.text(formatHoursMinutes(hours), margin + 80, yPos);
+                            yPos += lineHeight;
+                        });
+                }
+
+                // Save PDF
+                const fileName = `${costCenterName}HVHS.pdf`.replace(/[<>:"/\\|?*]/g, '_');
+                
+                if (exportFolderHandle) {
+                    try {
+                        const fileHandle = await exportFolderHandle.getFileHandle(fileName, { create: true });
+                        const writable = await fileHandle.createWritable();
+                        const blob = doc.output('blob');
+                        await writable.write(blob);
+                        await writable.close();
+                        showStatus(`PDF saved: ${fileName}`, 'success');
+                    } catch (error) {
+                        // Fallback to download if folder write fails
+                        doc.save(fileName);
+                        showStatus(`PDF downloaded: ${fileName} (folder write failed)`, 'info');
+                    }
+                } else {
+                    doc.save(fileName);
+                    showStatus(`PDF downloaded: ${fileName}`, 'success');
+                }
+            } catch (error) {
+                showStatus('Error generating PDF: ' + error.message, 'error');
+                console.error(error);
+            }
+        };
+
+        // Generate all PDFs
+        exportAllBtn.addEventListener('click', async () => {
+            const costCenterCol = columnMap['Default Site Name Full Path'];
+            const costCenters = new Set();
+            csvData.forEach(row => {
+                const cc = row[costCenterCol] || '(No Cost Center)';
+                if (cc) costCenters.add(cc);
+            });
+
+            if (costCenters.size === 0) {
+                showStatus('No cost centers found', 'error');
+                return;
+            }
+
+            exportAllBtn.disabled = true;
+            exportAllBtn.textContent = 'Generating PDFs...';
+            
+            let successCount = 0;
+            let errorCount = 0;
+
+            for (const costCenter of costCenters) {
+                try {
+                    await generatePDFForSite(costCenter);
+                    successCount++;
+                    // Small delay to prevent browser blocking
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } catch (error) {
+                    errorCount++;
+                    console.error(`Error generating PDF for ${costCenter}:`, error);
+                }
+            }
+
+            exportAllBtn.disabled = false;
+            exportAllBtn.textContent = '📄 Generate All PDFs';
+            
+            showStatus(
+                `PDF generation complete! ${successCount} successful, ${errorCount} errors.`,
+                successCount > 0 ? 'success' : 'error'
+            );
+        });
+
+        // Show status message
+        function showStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.className = 'status-message ' + type;
+            setTimeout(() => {
+                if (type === 'success' || type === 'info') {
+                    statusMessage.className = 'status-message';
+                }
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
